@@ -152,6 +152,10 @@ dotnet run --project tests/HardwareCheck/HardwareCheck.csproj -- restore-check
 
 `devices`, `check` and `restore-check` never write; `backup` only reads the controller and saves the file.
 
+### Battery reporting diagnostics
+
+HardwareCheck can inspect XInput, Windows Gaming Input and standard HID battery data, identify the Ultimate 2C controller and receiver, and analyze local firmware images. See the [implementation status](docs/battery-reporting/implementation-status.md) and [hardware validation commands](docs/battery-reporting/hardware-testing.md).
+
 ### Verify the port
 
 The tweaks were ported from the original Python toolkit and validated **byte for byte** before release. Point the parity test at a full backup of a stock 1.09 controller:

@@ -1,0 +1,15 @@
+# Controller firmware 1.09
+
+The 8BitDo update image is a 28-byte container header followed by a `0x12400`-byte Telink TC32 application loaded at `0x6000`. The stock application SHA-256 matches the Pad8Lab catalog exactly. Existing Pad8Lab operations use controller-specific boundaries, same-unit backups and stock edit preconditions. The padded application area ends at `0x19000`, and device configuration begins at `0x73000`. The vendor application is sufficient for offline parity, while the controller's own original full backup is required for same-unit recovery. **Confidence high** for image identity and the implemented ranges. [Pad8Lab profile](../../src/Pad8Lab.Core/Profiles/U2cWireless.cs) · [Pad8Lab safeguards](../../SAFEGUARDS.md) · [Upstream firmware pins and tools](https://github.com/jgus-org/8bitdo-2c-re-flake/blob/main/flake.nix)
+
+| Item | Evidence and confidence |
+| --- | --- |
+| BLE Battery Service `180F` and Battery Level `2A19` | The UUIDs appear in the stock BLE data. At `0x17864` the stock table points to the `2A19` bytes at `0x173F4`, followed by a reference to RAM `0x842E04`. The RF patch names that same address as its battery source. High confidence for the bytes, medium for the runtime data flow. |
+| Battery sampling and calibration | The existing measurement is the preferred source. An ADC-to-GATT trace across charging and load, exact units and the low-battery flags remain open. No new voltage curve or thresholds are defined here. |
+| Upstream RF hook | The expected edit bytes match at `0xC8F0`, and the 40-byte region at `0x18280` is zero-filled in stock. The latter overlaps Pad8Lab's `bt_xbox` BLE report-map edit. High confidence from byte comparison and the catalog. A revised layout must avoid that overlap. |
+| Stock RF telemetry | The `0x8E` diagnostic frame conditionally carries the result of battery estimator `0xB5A8` in payload byte 19. The ordinary 20-byte frame uses a different tail. Receiver 1.00 already parses the diagnostic byte. Supported by static traces of both exact stock firmware images. |
+| P2 transport | The Pad8Lab candidate extends ordinary `0x90` and `0x8D` frames using that stock status layout and the existing cached percentage. The receiver candidate exposes it through standard HID. Hardware behavior remains unverified. See the [P2 bench notes](../battery-reporting/receiver-1.00-p2.md). |
+
+[Upstream patch source and link addresses](https://github.com/jgus-org/8bitdo-2c-re-flake/blob/main/flake.nix) · [Pad8Lab firmware catalog](../../src/Pad8Lab.Core/Firmware/U2cFirmwareCatalog.cs) · [Bluetooth battery measurement observations](https://github.com/MoridaDE/8bitdo-2c-battery-tray#usage)
+
+Reproduce the stock anchor and conflict checks with `HardwareCheck firmware-analyze` on the pinned 1.09 container or exact stock application. For a deeper trace, import the payload at `0x6000` with the TC32 processor module pinned in the upstream flake. Start at the GATT table reference and RAM address above. Trace readers and writers of that RAM byte and compare its RF behavior against actual BLE readings before assigning semantics to other bits.

@@ -3,9 +3,12 @@ using Pad8Lab.Core.Firmware;
 using Pad8Lab.Core.Profiles;
 
 // checks the C# firmware builder against the image the original Python core produced for the same controller
-if (args.Length < 1)
+var stockApp = args.Length > 0 && args[0] == "--stock-app";
+var operands = stockApp ? args[1..] : args;
+if (operands.Length < 1)
 {
     Console.Error.WriteLine("usage: ParityCheck <backup.bin> [expected.bin] [bt_xbox,bt_rumble,ble_interval]");
+    Console.Error.WriteLine("       ParityCheck --stock-app <bank-a.bin> [expected.bin] [bt_xbox,bt_rumble,ble_interval]");
     return 2;
 }
 
@@ -17,15 +20,15 @@ var profile = U2cWireless.Profile;
 var layout = profile.Layout;
 var catalog = profile.Primary.Catalog;
 
-var backup = File.ReadAllBytes(args[0]);
-if (backup.Length != layout.FlashSize)
+var input = File.ReadAllBytes(operands[0]);
+if (input.Length != (stockApp ? layout.BankASize : layout.FlashSize))
 {
-    Console.Error.WriteLine($"not a full backup: {backup.Length} bytes");
+    Console.Error.WriteLine($"not a {(stockApp ? "bank A payload" : "full backup")}: {input.Length} bytes");
     return 2;
 }
 
-var stock = backup[layout.Base..(layout.Base + layout.BankASize)];
-var keys = (args.Length > 2 ? args[2] : "bt_xbox,bt_rumble,ble_interval")
+var stock = stockApp ? input : input[layout.Base..(layout.Base + layout.BankASize)];
+var keys = (operands.Length > 2 ? operands[2] : "bt_xbox,bt_rumble,ble_interval")
     .Split(',', StringSplitOptions.RemoveEmptyEntries);
 
 byte[] built;
@@ -35,7 +38,7 @@ try
 }
 catch (RecipeException e)
 {
-    Console.Error.WriteLine($"the builder refused the backup: {e.Message}");
+    Console.Error.WriteLine($"the builder refused the stock application: {e.Message}");
     return 1;
 }
 
@@ -55,9 +58,9 @@ Check(built.Length == ExpectedSize, $"built image is {built.Length} bytes (expec
 Check(builtSha == ExpectedSha256, $"built sha256 {builtSha}");
 
 // an expected image from the Python core can be compared byte for byte
-if (args.Length > 1)
+if (operands.Length > 1)
 {
-    var expected = File.ReadAllBytes(args[1]);
+    var expected = File.ReadAllBytes(operands[1]);
     var expectedSha = Convert.ToHexString(SHA256.HashData(expected)).ToLowerInvariant();
     Check(built.Length == expected.Length, $"expected image is {expected.Length} bytes");
     Check(builtSha == expectedSha, $"expected sha256 {expectedSha}");

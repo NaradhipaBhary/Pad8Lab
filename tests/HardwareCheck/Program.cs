@@ -1,11 +1,19 @@
 using Pad8Lab.Core;
+using HardwareCheck;
 
-// read-only runs of the C# flashing core against a connected controller
 if (args.Length < 1)
 {
     Console.Error.WriteLine("usage: HardwareCheck <devices|backup|check|restore-check>");
+    BatteryCommands.WriteUsage();
+    Console.Error.WriteLine($"HardwareCheck {RumbleDischarge.Command}");
     return 2;
 }
+
+if (BatteryCommands.Handles(args[0]))
+    return await BatteryCommands.RunAsync(args);
+
+if (args[0] == RumbleDischarge.Command)
+    return await RumbleDischarge.RunAsync(args);
 
 var service = new FlashService();
 void Log(string line) => Console.WriteLine(line);

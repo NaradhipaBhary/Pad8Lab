@@ -8,7 +8,13 @@ public sealed record DeviceInfo(
     string Transport,
     string Name,
     string Path,
-    ushort Version);
+    ushort Version)
+{
+    public ushort Usage { get; init; }
+    public ushort InputReportLength { get; init; }
+    public ushort OutputReportLength { get; init; }
+    public ushort FeatureReportLength { get; init; }
+}
 
 /// <summary>One open HID interface: 64-byte reports in, 64-byte reports out.</summary>
 public interface IChannel : IDisposable

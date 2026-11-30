@@ -9,7 +9,10 @@ public static class HidTransport
     private const int ProductStringBytes = 256;
 
     /// <summary>Every HID interface Windows exposes, with its usage page and bus.</summary>
-    public static IReadOnlyList<DeviceInfo> ListDevices()
+    public static IReadOnlyList<DeviceInfo> ListDevices() => ListDevices(metadataOnly: false);
+
+    /// <summary>Metadata-only discovery also includes collections that restrict report access.</summary>
+    public static IReadOnlyList<DeviceInfo> ListDevices(bool metadataOnly)
     {
         var devices = new List<DeviceInfo>();
         var guid = Native.GUID_DEVINTERFACE_HID;
@@ -33,7 +36,7 @@ public static class HidTransport
                 if (path is null)
                     continue;
 
-                var info = Describe(path, set, ref deviceInfo);
+                var info = Describe(path, set, ref deviceInfo, metadataOnly);
                 if (info is not null)
                     devices.Add(info);
             }
@@ -83,10 +86,11 @@ public static class HidTransport
     }
 
     // opens the interface briefly to read its attributes, usage page and product name
-    private static DeviceInfo? Describe(string path, IntPtr set, ref Native.SP_DEVINFO_DATA deviceInfo)
+    private static DeviceInfo? Describe(string path, IntPtr set, ref Native.SP_DEVINFO_DATA deviceInfo,
+        bool metadataOnly)
     {
         var handle = Native.CreateFile(path,
-            Native.GENERIC_READ | Native.GENERIC_WRITE,
+            metadataOnly ? 0 : Native.GENERIC_READ | Native.GENERIC_WRITE,
             Native.FILE_SHARE_READ | Native.FILE_SHARE_WRITE,
             IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero);
         if (handle == Native.InvalidHandle)
@@ -111,7 +115,13 @@ public static class HidTransport
                 BusFrom(path),
                 name,
                 path,
-                attributes.VersionNumber);
+                attributes.VersionNumber)
+            {
+                Usage = caps?.Usage ?? 0,
+                InputReportLength = caps?.InputReportByteLength ?? 0,
+                OutputReportLength = caps?.OutputReportByteLength ?? 0,
+                FeatureReportLength = caps?.FeatureReportByteLength ?? 0,
+            };
         }
         finally
         {
@@ -212,7 +222,10 @@ internal sealed class HidChannel : IChannel
 
         _event = Native.CreateEvent(IntPtr.Zero, true, false, null);
         if (_event == IntPtr.Zero)
+        {
+            Native.CloseHandle(_handle);
             throw new PermissionDeniedException("Couldn't create the I/O event.");
+        }
 
         var caps = GetCaps();
         _inputLen = caps.InputReportByteLength > 0 ? caps.InputReportByteLength : 128;
